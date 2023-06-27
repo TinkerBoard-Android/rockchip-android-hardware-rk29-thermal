@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef THERMAL_UTILS_THERMAL_WATCHER_H_
-#define THERMAL_UTILS_THERMAL_WATCHER_H_
+
+#pragma once
 
 #include <chrono>
 #include <condition_variable>
@@ -31,20 +31,20 @@
 #include <utils/Looper.h>
 #include <utils/Thread.h>
 
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
 
-using android::base::unique_fd;
+using ::android::base::unique_fd;
 using WatcherCallback = std::function<bool(const std::set<std::string> &name)>;
 
 // A helper class for monitoring thermal files changes.
 class ThermalWatcher : public ::android::Thread {
   public:
     ThermalWatcher(const WatcherCallback &cb)
-        : Thread(false), cb_(cb), looper_(new Looper(true)) {}
+        : Thread(false), cb_(cb), looper_(new ::android::Looper(true)) {}
     ~ThermalWatcher() = default;
 
     // Disallow copy and assign.
@@ -75,10 +75,10 @@ class ThermalWatcher : public ::android::Thread {
     // Callback will return thermal trigger status for next polling decision.
     const WatcherCallback cb_;
 
-    sp<Looper> looper_;
+    ::android::sp<::android::Looper> looper_;
 
     // For uevent socket registration.
-    android::base::unique_fd uevent_fd_;
+    ::android::base::unique_fd uevent_fd_;
     // Flag to point out if any sensor across the first threshold.
     bool thermal_triggered_;
     // Flag to point out if device can support uevent notify.
@@ -86,9 +86,7 @@ class ThermalWatcher : public ::android::Thread {
 };
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
-
-#endif  // THERMAL_UTILS_THERMAL_WATCHER_H_
+}  // namespace aidl

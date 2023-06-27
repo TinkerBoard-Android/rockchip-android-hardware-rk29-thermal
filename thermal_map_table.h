@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016 The Android Open Source Project
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-#ifndef THERMAL_MAP_TABLE_H
-#define THERMAL_MAP_TABLE_H
+#pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -40,29 +39,13 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
-#include <android/hardware/thermal/2.0/IThermal.h>
 #include "thermal_map_table_type.h"
 
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
-
-using ::android::hardware::hidl_vec;
-using ::android::hardware::thermal::V1_0::CpuUsage;
-using ::android::hardware::thermal::V2_0::CoolingType;
-using ::android::hardware::thermal::V2_0::IThermal;
-using ::android::hardware::thermal::V2_0::TemperatureThreshold;
-using ::android::hardware::thermal::V2_0::TemperatureType;
-using ::android::hardware::thermal::V2_0::ThrottlingSeverity;
-
-using CoolingDevice_1_0 = ::android::hardware::thermal::V1_0::CoolingDevice;
-using CoolingDevice_2_0 = ::android::hardware::thermal::V2_0::CoolingDevice;
-using Temperature_1_0 = ::android::hardware::thermal::V1_0::Temperature;
-using Temperature_2_0 = ::android::hardware::thermal::V2_0::Temperature;
-using TemperatureType_1_0 = ::android::hardware::thermal::V1_0::TemperatureType;
-using TemperatureType_2_0 = ::android::hardware::thermal::V2_0::TemperatureType;
 
 const char *CPU_ALL_LABEL[] = {"CPU0", "CPU1", "CPU2", "CPU3", "CPU4", "CPU5", "CPU6", "CPU7", "CPU8", "CPU9"};
 
@@ -76,7 +59,11 @@ TZ_DATA tz_data[TT_MAX] = {
     {BCL_VOLTAGE_TZ_NAME,"BCL_VOLTAGE", -1},/*BCL_VOLTAGE not support*/
     {BCL_CURRENT_TZ_NAME,"BCL_CURRENT", -1},/*BCL_CURRENT not support*/
     {BCL_PERCENTAGE_TZ_NAME,"BCL_PERCENTAGE", -1},/*BCL_PERCENTAGE not support*/
-    {NPU_TZ_NAME,"NPU", -1},/*NPU*/
+    {NPU_TZ_NAME,"NPU", -1},/*NPU not support*/
+    {TPU_TZ_NAME,"TPU", -1},/*TPU not support*/
+    {DISPLAY_TZ_NAME,"DISPLAY", -1},/*DISPLAY not support*/
+    {MODEM_TZ_NAME,"MODEM", -1},/*MODEM not support*/
+    {SOC_TZ_NAME,"SOC", -1},/*SOC*/
 };
 
 COOLING_DATA cdata[MAX_COOLING] = {
@@ -327,78 +314,90 @@ const TemperatureThreshold kRockchipTempThreshold[TT_MAX] = {
         .name = CPU_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 70, NAN, NAN, 115}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 70,
     },
     {
         .type = TemperatureType::GPU,
         .name = GPU_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 70, NAN, NAN, 115}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 70,
     },
     {
         .type = TemperatureType::BATTERY,
         .name = BATTERY_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 50, NAN, NAN, 60.0}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 50,
     },
     {
         .type = TemperatureType::SKIN,
         .name = SKIN_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 50, NAN, NAN, 90}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 50,
     },
     {
         .type = TemperatureType::USB_PORT,
         .name = USB_PORT_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = NAN,
     },
     {
         .type = TemperatureType::POWER_AMPLIFIER,
         .name = POWER_AMPLIFIER_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = NAN,
     },
     {
         .type = TemperatureType::BCL_VOLTAGE,
         .name = BCL_VOLTAGE_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 50, NAN, NAN, 60}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 50,
     },
     {
         .type = TemperatureType::BCL_CURRENT,
         .name = BCL_CURRENT_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 50, NAN, NAN, 60}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 50,
     },
     {
         .type = TemperatureType::BCL_PERCENTAGE,
         .name = BCL_PERCENTAGE_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, 50, NAN, NAN, 60.0}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = 50,
     },
     {
         .type = TemperatureType::NPU,
         .name = NPU_TZ_NAME,
         .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
         .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
-        .vrThrottlingThreshold = NAN,
+    },
+    {
+        .type = TemperatureType::TPU,
+        .name = TPU_TZ_NAME,
+        .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+        .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+    },
+    {
+        .type = TemperatureType::DISPLAY,
+        .name = DISPLAY_TZ_NAME,
+        .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+        .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+    },
+    {
+        .type = TemperatureType::MODEM,
+        .name = MODEM_TZ_NAME,
+        .hotThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+        .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
+    },
+    {
+        .type = TemperatureType::SOC,
+        .name = SOC_TZ_NAME,
+        .hotThrottlingThresholds = {{NAN, NAN, NAN, 70, NAN, NAN, 115}},
+        .coldThrottlingThresholds = {{NAN, NAN, NAN, NAN, NAN, NAN, NAN}},
     },
 };
 
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
-
-#endif  // THERMAL_MAP_TABLE_H
+}  // namespace aidl

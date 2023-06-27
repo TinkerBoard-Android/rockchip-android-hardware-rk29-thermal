@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include <cutils/uevent.h>
 #include <dirent.h>
 #include <sys/inotify.h>
@@ -38,13 +39,10 @@
 #include <stdio.h>
 #include <sys/stat.h>
 
-
-
-
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
 
 using std::chrono_literals::operator""ms;
@@ -61,15 +59,15 @@ void ThermalWatcher::initThermalWatcher() {
 
     fcntl(uevent_fd_, F_SETFL, O_NONBLOCK);
 
-    looper_->addFd(uevent_fd_.get(), 0, Looper::EVENT_INPUT, nullptr, nullptr);
+    looper_->addFd(uevent_fd_.get(), 0, ::android::Looper::EVENT_INPUT, nullptr, nullptr);
     is_polling_ = false;
     thermal_triggered_ = true;
 }
 
 bool ThermalWatcher::startThermalWatcher() {
     if (cb_) {
-        auto ret = this->run("ThermalWatcherThread", PRIORITY_HIGHEST);
-        if (ret != NO_ERROR) {
+        auto ret = this->run("ThermalWatcherThread", ::android::PRIORITY_HIGHEST);
+        if (ret != ::android::NO_ERROR) {
             LOG(ERROR) << "ThermalWatcherThread start fail";
             return false;
         } else {
@@ -161,7 +159,7 @@ bool ThermalWatcher::threadLoop() {
 }
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
+}  // namespace aidl

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,7 +38,6 @@
 #include <android-base/properties.h>
 #include <android-base/stringprintf.h>
 #include <android-base/strings.h>
-#include <hidl/HidlTransportSupport.h>
 
 #include "ThermalImpl.h"
 #include "thermal_map_table_type.h"
@@ -48,17 +47,11 @@
 #define TH_DLOG(_priority_, _fmt_, args...)  /*LOG_PRI(_priority_, TH_LOG_TAG, _fmt_, ##args)*/
 #define TH_LOG(_priority_, _fmt_, args...)  LOG_PRI(_priority_, TH_LOG_TAG, _fmt_, ##args)
 
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
-
-using ::android::hardware::thermal::V1_0::ThermalStatus;
-using ::android::hardware::thermal::V1_0::ThermalStatusCode;
-using ::android::hardware::thermal::V2_0::implementation::kRockchipTempThreshold;
-using ::android::hardware::thermal::V2_0::implementation::tz_data;
-using ::android::hardware::thermal::V2_0::implementation::cdata;
 
 ThermalImpl::ThermalImpl(const NotificationCallback &cb)
     : thermal_watcher_(new ThermalWatcher(
@@ -74,7 +67,7 @@ ThermalImpl::ThermalImpl(const NotificationCallback &cb)
     }
 }
 
-ThrottlingSeverity ThermalImpl::getSeverityFromThresholds(float value, TemperatureType_2_0 type) {
+ThrottlingSeverity ThermalImpl::getSeverityFromThresholds(float value, TemperatureType type) {
     ThrottlingSeverity ret_hot = ThrottlingSeverity::NONE;
     int typetoint = static_cast<int>(type);
 
@@ -83,8 +76,9 @@ ThrottlingSeverity ThermalImpl::getSeverityFromThresholds(float value, Temperatu
 
     for (size_t i = static_cast<size_t>(ThrottlingSeverity::SHUTDOWN);
         i > static_cast<size_t>(ThrottlingSeverity::NONE); --i) {
-        if (!std::isnan(kRockchipTempThreshold[typetoint].hotThrottlingThresholds[i]) && kRockchipTempThreshold[typetoint].hotThrottlingThresholds[i] <= value &&
-            ret_hot == ThrottlingSeverity::NONE) {
+        if (!std::isnan(kRockchipTempThreshold[typetoint].hotThrottlingThresholds[i])
+                && kRockchipTempThreshold[typetoint].hotThrottlingThresholds[i] <= value
+                && ret_hot == ThrottlingSeverity::NONE) {
             ret_hot = static_cast<ThrottlingSeverity>(i);
         }
     }
@@ -92,41 +86,7 @@ ThrottlingSeverity ThermalImpl::getSeverityFromThresholds(float value, Temperatu
     return ret_hot;
 }
 
-bool ThermalImpl::read_temperature(int type, Temperature_1_0 *ret_temp) {
-
-    FILE *file;
-    float temp;
-    bool ret = false;
-    char temp_path[TZPATH_LENGTH];
-
-    if (type < 0 || type > TT_SKIN) {
-        return ret;
-    }
-    snprintf(temp_path, TZPATH_LENGTH, TZPATH_PREFIX"%d/temp", tz_data[type].tz_idx);
-    file = fopen(temp_path, "r");
-    if (file == NULL) {
-        ALOGW("%s: failed to open type %d path %s", __func__, type, temp_path);
-        return ret;
-    } else {
-        if (fscanf(file, "%f", &temp) > 0){
-            ret_temp->name = tz_data[type].label;
-            ret_temp->type = static_cast<TemperatureType_1_0>(type);
-            ret_temp->currentValue = temp * 0.001;
-            ret_temp->throttlingThreshold = kRockchipTempThreshold[type].hotThrottlingThresholds[static_cast<size_t>(ThrottlingSeverity::SEVERE)];
-            ret_temp->shutdownThreshold = kRockchipTempThreshold[type].hotThrottlingThresholds[static_cast<size_t>(ThrottlingSeverity::SHUTDOWN)];
-            ret_temp->vrThrottlingThreshold = kRockchipTempThreshold[type].vrThrottlingThreshold;
-            ret = true;
-        }
-        else
-            ALOGW("%s: failed to fscanf %s", __func__, temp_path);
-        }
-
-        fclose(file);
-
-    return ret;
-}
-
-bool ThermalImpl::read_temperature(int type, Temperature_2_0 *ret_temp) {
+bool ThermalImpl::read_temperature(int type, Temperature *ret_temp) {
 
     FILE *file;
     float temp;
@@ -145,7 +105,7 @@ bool ThermalImpl::read_temperature(int type, Temperature_2_0 *ret_temp) {
     } else {
         if (fscanf(file, "%f", &temp) > 0){
             ret_temp->name = tz_data[type].label;
-            ret_temp->type = static_cast<TemperatureType_2_0>(type);
+            ret_temp->type = static_cast<TemperatureType>(type);
             ret_temp->value = temp * 0.001;
             ret_temp->throttlingStatus = getSeverityFromThresholds(ret_temp->value, ret_temp->type);
             ret = true;
@@ -159,171 +119,21 @@ bool ThermalImpl::read_temperature(int type, Temperature_2_0 *ret_temp) {
     return ret;
 }
 
-bool ThermalImpl::fillCpuUsages(hidl_vec<CpuUsage> *cpu_usages) {
-    int vals, ret;
-    ssize_t read;
-    uint64_t user, nice, system, idle, active, total;
-    char *line = NULL;
-    size_t len = 0;
-    int size = 0;
-    FILE *file = NULL;
-    unsigned int max_core_num, cpu_array;
-    unsigned int cpu_num = 0;
-    FILE *core_num_file = NULL;
-    std::vector<CpuUsage> ret_cpu_usages;
-    int i;
-
-    /*======get device max core num=======*/
-    core_num_file = fopen(CORENUM_PATH, "r");
-    if (core_num_file == NULL) {
-        ALOGW("thermal_hal: %s: failed to open:CORENUM_PATH %s", __func__, strerror(errno));
-        return false;
-    }
-
-    if (fscanf(core_num_file, "%*d-%d", &max_core_num) != 1) {
-        ALOGW("thermal_hal: %s: unable to parse CORENUM_PATH", __func__);
-        ret = fclose(core_num_file);
-        if (ret) {
-            ALOGW("%s: fclose fail: %d", __func__, ret);
-        }
-        return false;
-    }
-    ret = fclose(core_num_file);
-    if (ret) {
-        ALOGW("%s: fclose fail: %d", __func__, ret);
-    }
-
-    cpu_array = sizeof(CPU_ALL_LABEL) / sizeof(CPU_ALL_LABEL[0]);
-
-    if (((max_core_num + 1) > cpu_array) || ((max_core_num + 1) <= 0)) {
-        ALOGW("thermal_hal: %s: max_core_num = %d, cpu_array = %d", __func__, max_core_num, cpu_array);
-        return false;
-    }
-    max_core_num += 1;
-
-    ALOGW("%s: max_core_num=%d", __func__, max_core_num);
-    /*======get device max core num=======*/
-
-
-    file = fopen(CPU_USAGE_FILE, "r");
-    if (file == NULL) {
-        ALOGW("thermal_hal: %s: failed to open: CPU_USAGE_FILE: %s", __func__, strerror(errno));
-        return false;
-    }
-
-    while ((read = getline(&line, &len, file)) != -1) {
-        CpuUsage cpu_usage;
-
-        // Skip non "cpu[0-9]" lines.
-        if (strnlen(line, read) < 4 || strncmp(line, "cpu", 3) != 0 || !isdigit(line[3])) {
-            free(line);
-            line = NULL;
-            len = 0;
-            continue;
-        }
-
-
-        vals = sscanf(line, "cpu%d %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64, &cpu_num, &user,
-                        &nice, &system, &idle);
-
-        free(line);
-        line = NULL;
-        len = 0;
-
-
-        if (vals != 5) {
-            ALOGW("thermal_hal: %s: failed to read CPU information from file: %s", __func__, strerror(errno));
-            ret = fclose(file);
-            if (ret) {
-                ALOGW("%s: fclose fail: %d", __func__, ret);
-            }
-            return false;
-        }
-
-        active = user + nice + system;
-        total = active + idle;
-
-        if (cpu_num < max_core_num) {
-            cpu_usage.name = CPU_ALL_LABEL[cpu_num];
-            cpu_usage.active = active;
-            cpu_usage.total = total;
-            cpu_usage.isOnline = 1;
-            ret_cpu_usages.emplace_back(std::move(cpu_usage));
-        } else {
-            ALOGW("thermal_hal: %s: cpu_num %d > max_core_num %d", __func__, cpu_num, max_core_num);
-            ret = fclose(file);
-            if (ret) {
-                ALOGW("%s: fclose fail: %d", __func__, ret);
-            }
-            return false;
-        }
-
-        size++;
-    }
-
-    /*if there are hotplug off CPUs, set cpu_usage.total = 0*/
-    for (i = size; i < max_core_num; i++) {
-        CpuUsage cpu_usage;
-        cpu_usage.name = CPU_ALL_LABEL[i];
-        cpu_usage.active = 0;
-        cpu_usage.total = 0;
-        cpu_usage.isOnline = 0;
-        ret_cpu_usages.emplace_back(std::move(cpu_usage));
-    }
-
-    ALOGW("%s end loop, size %d, cpu_num = %d, max_core_num = %d", __func__, size, cpu_num, max_core_num);
-
-    ret = fclose(file);
-    if (ret) {
-        ALOGW("%s: fclose fail: %d", __func__, ret);
-    }
-    *cpu_usages = ret_cpu_usages;
-    return true;
-
-}
-
-bool ThermalImpl::fill_temperatures_1_0(hidl_vec<Temperature_1_0> *temperatures) {
-
+bool ThermalImpl::fill_temperatures(bool filterType, bool filterCallback,
+                        TemperatureType type,
+                        std::vector<Temperature> *temperatures) {
     bool ret = false;
-    std::vector<Temperature_1_0> ret_temps;
-    int current_index = 0;
-
-    for (int i = 0; i <= TT_SKIN; i++) {
-        Temperature_1_0 ret_temp;
-        if (!is_tz_path_valided(i))
-            init_tz_path();
-
-        if (tz_data[i].tz_idx == -1) {
-            continue;
-        }
-        if (read_temperature(i, &ret_temp)) {
-            LOG(INFO) << "fill_temperatures_1_0 "
-                    << " name: " << ret_temp.name
-                    << " throttlingStatus: " << ret_temp.throttlingThreshold
-                    << " value: " << ret_temp.currentValue;
-            ret_temps.emplace_back(std::move(ret_temp));
-            ret = true;
-        } else {
-            ALOGW("%s: read temp fail type:%d", __func__, i);
-            return false;
-        }
-        ++current_index;
-    }
-    *temperatures = ret_temps;
-    return current_index > 0;
-}
-
-bool ThermalImpl::fill_temperatures(bool filterType, hidl_vec<Temperature_2_0> *temperatures, TemperatureType_2_0 type) {
-
-    bool ret = false;
-    std::vector<Temperature_2_0> ret_temps;
+    std::vector<Temperature> ret_temps;
     int typetoint = static_cast<int>(type);
 
+    if (filterCallback) {
+        ALOGW("filterCallback: %d", filterCallback?1:0);
+    }
     if (!is_tz_path_valided(typetoint))
         init_tz_path();
 
     for (int i = 0; i < TT_MAX; i++) {
-        Temperature_2_0 ret_temp;
+        Temperature ret_temp;
         if ((filterType && i != typetoint) || (tz_data[i].tz_idx == -1)) {
             continue;
         }
@@ -331,8 +141,8 @@ bool ThermalImpl::fill_temperatures(bool filterType, hidl_vec<Temperature_2_0> *
             LOG(INFO) << "fill_temperatures "
                     << "filterType" << filterType
                     << " name: " << ret_temp.name
-                    << " type: " << android::hardware::thermal::V2_0::toString(ret_temp.type)
-                    << " throttlingStatus: " << android::hardware::thermal::V2_0::toString(ret_temp.throttlingStatus)
+                    << " type: " << android::hardware::thermal::toString(ret_temp.type)
+                    << " throttlingStatus: " << android::hardware::thermal::toString(ret_temp.throttlingStatus)
                     << " value: " << ret_temp.value
                     << " ret_temps size " << ret_temps.size();
             ret_temps.emplace_back(std::move(ret_temp));
@@ -347,8 +157,8 @@ bool ThermalImpl::fill_temperatures(bool filterType, hidl_vec<Temperature_2_0> *
 
     return ret;
 }
-bool ThermalImpl::fill_thresholds(bool filterType, hidl_vec<TemperatureThreshold> *Threshold, TemperatureType_2_0 type) {
-
+bool ThermalImpl::fill_thresholds(bool filterType, TemperatureType type,
+                                  std::vector<TemperatureThreshold> *thresholds) const {
     FILE *file;
     bool ret = false;
     std::vector<TemperatureThreshold> ret_thresholds;
@@ -367,25 +177,26 @@ bool ThermalImpl::fill_thresholds(bool filterType, hidl_vec<TemperatureThreshold
             LOG(INFO) << "fill_thresholds "
                     << "filterType" << filterType
                     << " name: " << ret_threshold.name
-                    << " type: " << android::hardware::thermal::V2_0::toString(ret_threshold.type)
-                    << " vrThrottlingThreshold: " << ret_threshold.vrThrottlingThreshold
+                    << " type: " << android::hardware::thermal::toString(ret_threshold.type)
                     << " ret_thresholds size " << ret_thresholds.size();
             ret_thresholds.emplace_back(std::move(ret_threshold));
             ret = true;
             fclose(file);
         }
         else {
-            ALOGW("%s: %s not support", __func__, kRockchipTempThreshold[i].name.c_str());
-            }
+            ALOGW("%s: %d(%s) not support", __func__, typetoint,
+                  kRockchipTempThreshold[i].name.c_str());
+        }
     }
 
-    *Threshold = ret_thresholds;
+    *thresholds = ret_thresholds;
     return ret;
 }
 
-bool ThermalImpl::fill_cooling_devices(bool filterType, std::vector<CoolingDevice_2_0> *CoolingDevice, CoolingType type) {
+bool ThermalImpl::fill_cooling_devices(bool filterType, CoolingType type,
+                                       std::vector<CoolingDevice> *cooling_devices) {
 
-    std::vector<CoolingDevice_2_0> ret_coolings;
+    std::vector<CoolingDevice> ret_coolings;
     bool ret = false;
 
     if (!is_cooling_path_valided())
@@ -396,21 +207,21 @@ bool ThermalImpl::fill_cooling_devices(bool filterType, std::vector<CoolingDevic
             continue;
         }
         if (cdata[i].cl_idx != -1) {
-            CoolingDevice_2_0 coolingdevice;
+            CoolingDevice coolingdevice;
             coolingdevice.name = cdata[i].cl_2_0.name;
             coolingdevice.type = cdata[i].cl_2_0.type;
             coolingdevice.value = cdata[i].cl_2_0.value;
             LOG(INFO) << "fill_cooling_devices "
                         << " filterType: " << filterType
                         << " name: " << coolingdevice.name
-                        << " type: " << android::hardware::thermal::V2_0::toString(coolingdevice.type)
+                        << " type: " << android::hardware::thermal::toString(coolingdevice.type)
                         << " value: " << coolingdevice.value
                         << " ret_coolings size " << ret_coolings.size();
             ret_coolings.emplace_back(std::move(coolingdevice));
             ret = true;
         }
     }
-    *CoolingDevice = ret_coolings;
+    *cooling_devices = ret_coolings;
     return ret;
 }
 
@@ -438,7 +249,7 @@ bool ThermalImpl::init_cl_path() {
             cooling_device_num = i;
             break;
         } else {
-            CoolingDevice_2_0 coolingdevice;
+            CoolingDevice coolingdevice;
             read_len = read(fd, buf, CDNAME_SZ);
             for (int j = 0; j < MAX_COOLING; ++j) {
                 size_t cl_name_len = std::strlen(cdata[j].cl_2_0.name.c_str());
@@ -468,7 +279,7 @@ bool ThermalImpl::init_cl_path() {
     return ret;
 }
 
-bool ThermalImpl::is_cooling_path_valided() {
+bool ThermalImpl::is_cooling_path_valided() const {
     char temp_path[CDPATH_LENGTH];
     char buf[CDNAME_SZ];
     int fd = -1;
@@ -605,9 +416,8 @@ void ThermalImpl::init_tz_path() {
 // This is called in the different thread context and will update sensor_status
 // uevent_sensors is the set of sensors which trigger uevent from thermal core driver.
 bool ThermalImpl::thermalWatcherCallbackFunc(const std::set<std::string> &uevent_sensors) {
-    std::vector<Temperature_2_0> temps;
     bool thermal_triggered = false;
-    Temperature_2_0 temp;
+    Temperature temp;
 
     if (uevent_sensors.size() != 0) {
     // writer lock
@@ -618,21 +428,18 @@ bool ThermalImpl::thermalWatcherCallbackFunc(const std::set<std::string> &uevent
                     if (!is_tz_path_valided(i))
                         init_tz_path();
                     if (read_temperature(i,&temp))
-                        temps.push_back(temp);
+                        if (cb_) cb_(temp);
                 }
             }
         }
         thermal_triggered = true;
-    }
-    if (!temps.empty() && cb_) {
-        cb_(temps);
     }
 
     return thermal_triggered;
 }
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
+}  // namespace aidl

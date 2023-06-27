@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2018 The Android Open Source Project
+// Copyright (C) 2023 The Android Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -13,38 +13,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-cc_library_shared {
-    name: "android.hardware.thermal@2.0-impl",
-    defaults: ["hidl_defaults"],
-    vendor: true,
+cc_binary {
+    name: "android.hardware.thermal-service.rockchip",
     relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["android.hardware.thermal-service.rockchip.rc"],
+    vintf_fragments: ["android.hardware.thermal-service.rockchip.xml"],
     srcs: [
         "Thermal.cpp",
         "ThermalWatcher.cpp",
         "ThermalImpl.cpp",
-    ],
-    shared_libs: [
-        "liblog",
-        "libcutils",
-        "libhardware",
-        "libbase",
-        "libcutils",
-        "libutils",
-        "libhidlbase",
-        "android.hardware.thermal@1.0",
-        "android.hardware.thermal@2.0",
-    ],
-}
-
-cc_binary {
-    name: "android.hardware.thermal@2.0-service.rockchip",
-    defaults: ["hidl_defaults"],
-    relative_install_path: "hw",
-    vendor: true,
-    init_rc: ["android.hardware.thermal@2.0-service.rockchip.rc"],
-    vintf_fragments: ["android.hardware.thermal@2.0-service-rockchip.xml"],
-    srcs: [
-        "service.cpp"
+        "main.cpp"
     ],
     shared_libs: [
         "liblog",
@@ -52,9 +31,8 @@ cc_binary {
         "libhardware",
         "libcutils",
         "libbase",
-        "libhidlbase",
+        "libbinder_ndk",
         "libutils",
-        "android.hardware.thermal@2.0",
-        "android.hardware.thermal@1.0",
+        "android.hardware.thermal-V1-ndk",
     ],
 }

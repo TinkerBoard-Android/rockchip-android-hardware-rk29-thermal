@@ -1,34 +1,20 @@
 /*
- * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are
- * met:
- * *    * Redistributions of source code must retain the above copyright
- *       notice, this list of conditions and the following disclaimer.
- *     * Redistributions in binary form must reproduce the above
- *       copyright notice, this list of conditions and the following
- *       disclaimer in the documentation and/or other materials provided
- *       with the distribution.
- *     * Neither the name of The Linux Foundation nor the names of its
- *       contributors may be used to endorse or promote products derived
- *       from this software without specific prior written permission.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
- * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
- * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
- * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
- * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
- * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
-#ifndef THERMAL_THERMAL_HELPER_H__
-#define THERMAL_THERMAL_HELPER_H__
+#pragma once
 
 #include <array>
 #include <chrono>
@@ -40,30 +26,21 @@
 #include <unordered_map>
 #include <vector>
 
-#include <android/hardware/thermal/2.0/IThermal.h>
+#include <map>
+
+#include <aidl/android/hardware/thermal/IThermal.h>
+
 #include "ThermalWatcher.h"
 
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
 
-using ::android::hardware::hidl_vec;
-using ::android::hardware::thermal::V1_0::CpuUsage;
-using ::android::hardware::thermal::V2_0::CoolingType;
-using ::android::hardware::thermal::V2_0::IThermal;
-using CoolingDevice_1_0 = ::android::hardware::thermal::V1_0::CoolingDevice;
-using CoolingDevice_2_0 = ::android::hardware::thermal::V2_0::CoolingDevice;
-using Temperature_1_0 = ::android::hardware::thermal::V1_0::Temperature;
-using Temperature_2_0 = ::android::hardware::thermal::V2_0::Temperature;
-using TemperatureType_1_0 = ::android::hardware::thermal::V1_0::TemperatureType;
-using TemperatureType_2_0 = ::android::hardware::thermal::V2_0::TemperatureType;
-using ::android::hardware::thermal::V2_0::TemperatureThreshold;
-using ::android::hardware::thermal::V2_0::ThrottlingSeverity;
+using ::android::sp;
 
-using NotificationCallback = std::function<void(const std::vector<Temperature_2_0> &temps)>;
-using NotificationTime = std::chrono::time_point<std::chrono::steady_clock>;
+using NotificationCallback = std::function<void(const Temperature &t)>;
 
 struct SensorStatus {
 	ThrottlingSeverity severity;
@@ -78,21 +55,23 @@ class ThermalImpl {
 	// Dissallow copy and assign.
 	ThermalImpl(const ThermalImpl &) = delete;
 	void operator=(const ThermalImpl &) = delete;
+
 	bool isInitializedOk() const { return is_initialized_; }
-	ThrottlingSeverity getSeverityFromThresholds(float value, TemperatureType_2_0 type);
-	bool fillCpuUsages(hidl_vec<CpuUsage> *cpu_usages);
-	bool fill_temperatures_1_0(hidl_vec<Temperature_1_0> *temperatures);
-	bool fill_temperatures(bool filterType, hidl_vec<Temperature_2_0> *temperatures, TemperatureType_2_0 type);
-	bool fill_thresholds(bool filterType, hidl_vec<TemperatureThreshold> *Threshold, TemperatureType_2_0 type);
-	bool fill_cooling_devices(bool filterType, std::vector<CoolingDevice_2_0> *CoolingDevice, CoolingType type);
+	ThrottlingSeverity getSeverityFromThresholds(float value, TemperatureType type);
+	bool fill_temperatures(bool filterType, bool filterCallback,
+                        TemperatureType type,
+                        std::vector<Temperature> *temperatures);
+	bool fill_thresholds(bool filterType, TemperatureType type,
+            std::vector<TemperatureThreshold> *thresholds) const;
+	bool fill_cooling_devices(bool filterType, CoolingType type,
+            std::vector<CoolingDevice> *coolingdevices);
 	void init_tz_path(void);
 	bool init_cl_path(void);
-	bool read_temperature(int type, Temperature_1_0 *ret_temp);
-	bool read_temperature(int type, Temperature_2_0 *ret_temp);
+	bool read_temperature(int type, Temperature *ret_temp);
 	int get_tz_num() const { return thermal_zone_num; };
 	int get_cooling_num() const { return cooling_device_num; }
 	bool is_tz_path_valided(int type);
-	bool is_cooling_path_valided();
+	bool is_cooling_path_valided() const;
   private:
 	// For thermal_watcher_'s polling thread
 	bool thermalWatcherCallbackFunc(const std::set<std::string> &uevent_sensors);
@@ -107,9 +86,7 @@ class ThermalImpl {
 };
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
-
-#endif  // THERMAL_THERMAL_HELPER_H__
+}  // namespace aidl

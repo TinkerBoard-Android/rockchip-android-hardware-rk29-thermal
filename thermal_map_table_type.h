@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016 The Android Open Source Project
+ * Copyright (C) 2023 Rockchip Electronics Co.,Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-#ifndef THERMAL_MAP_TABLE_TYPE_H
-#define THERMAL_MAP_TABLE_TYPE_H
+#pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -44,29 +43,13 @@
 #include <unordered_map>
 #include <vector>
 
-#include <android/hardware/thermal/2.0/IThermal.h>
+#include <aidl/android/hardware/thermal/IThermal.h>
 
-
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace thermal {
-namespace V2_0 {
 namespace implementation {
-
-using ::android::hardware::hidl_vec;
-using ::android::hardware::thermal::V1_0::CpuUsage;
-using ::android::hardware::thermal::V2_0::CoolingType;
-using ::android::hardware::thermal::V2_0::IThermal;
-using ::android::hardware::thermal::V2_0::TemperatureThreshold;
-using ::android::hardware::thermal::V2_0::TemperatureType;
-using ::android::hardware::thermal::V2_0::ThrottlingSeverity;
-
-using CoolingDevice_1_0 = ::android::hardware::thermal::V1_0::CoolingDevice;
-using CoolingDevice_2_0 = ::android::hardware::thermal::V2_0::CoolingDevice;
-using Temperature_1_0 = ::android::hardware::thermal::V1_0::Temperature;
-using Temperature_2_0 = ::android::hardware::thermal::V2_0::Temperature;
-using TemperatureType_1_0 = ::android::hardware::thermal::V1_0::TemperatureType;
-using TemperatureType_2_0 = ::android::hardware::thermal::V2_0::TemperatureType;
 
 #define CPU_USAGE_FILE          "/proc/stat"
 #define CORENUM_PATH "/sys/devices/system/cpu/possible"
@@ -89,59 +72,72 @@ using TemperatureType_2_0 = ::android::hardware::thermal::V2_0::TemperatureType;
 #define BCL_VOLTAGE_TZ_NAME "notsupport"
 #define BCL_CURRENT_TZ_NAME "notsupport"
 #define BCL_PERCENTAGE_TZ_NAME "notsupport"
-#define NPU_TZ_NAME "soc-thermal"
+#define NPU_TZ_NAME "notsupport"
+#define TPU_TZ_NAME "notsupport"
+#define DISPLAY_TZ_NAME "notsupport"
+#define MODEM_TZ_NAME "notsupport"
+#define SOC_TZ_NAME "soc-thermal"
 
 enum TempType {
-	TT_UNKNOWN = -1,
-	TT_CPU = 0,
-	TT_GPU = 1,
-	TT_BATTERY = 2,
-	TT_SKIN = 3,
-	TT_USB_PORT = 4,
-	TT_POWER_AMPLIFIER = 5,
+    TT_UNKNOWN = -1,
+    TT_CPU = 0,
+    TT_GPU = 1,
+    TT_BATTERY = 2,
+    TT_SKIN = 3,
+    TT_USB_PORT = 4,
+    TT_POWER_AMPLIFIER = 5,
 
-	/** Battery Charge Limit - virtual thermal sensors */
-	TT_BCL_VOLTAGE = 6,
-	TT_BCL_CURRENT = 7,
-	TT_BCL_PERCENTAGE = 8,
+    /** Battery Charge Limit - virtual thermal sensors */
+    TT_BCL_VOLTAGE = 6,
+    TT_BCL_CURRENT = 7,
+    TT_BCL_PERCENTAGE = 8,
 
-	/**  Neural Processing Unit */
-	TT_NPU = 9,
-	TT_MAX = 10,
+    /** Neural Processing Unit */
+    TT_NPU = 9,
+    /** Add aidl definitions */
+    TT_TPU = 10,
+    TT_DISPLAY = 11,
+    TT_MODEM = 12,
+    TT_SOC = 13,
+    /** aidl end */
+    TT_MAX = 14,
 };
 
-
 typedef struct _TZ_DATA {
-	const char*	tzName;
-	const char*	label;
-	int tz_idx;
+    const char* tzName;
+    const char* label;
+    int tz_idx;
 } TZ_DATA;
 
 
 #define MAX_COOLING 127
 
 typedef struct _COOLING_DATA {
-	CoolingDevice_2_0 cl_2_0;
-	int cl_idx;	/* /sys/class/thermal/cooling_device{$cl_idx} */
+    CoolingDevice cl_2_0;
+    int cl_idx; /* /sys/class/thermal/cooling_device{$cl_idx} */
 } COOLING_DATA;
 
 /** Device cooling device types */
 enum coolingType {
-	CT_UNKNOWN = -1,
-	CT_FAN = 0,
-	CT_BATTERY = 1,
-	CT_CPU = 2,
-	CT_GPU = 3,
-	CT_MODEM = 4,
-	CT_NPU = 5,
-	CT_COMPONENT = 6,
-	CT_MAX = 7,
+    CT_UNKNOWN = -1,
+    CT_FAN = 0,
+    CT_BATTERY = 1,
+    CT_CPU = 2,
+    CT_GPU = 3,
+    CT_MODEM = 4,
+    CT_NPU = 5,
+    CT_COMPONENT = 6,
+    /** Add aidl definitions */
+    CT_TPU = 7,
+    CT_POWER_AMPLIFIER = 8,
+    CT_DISPLAY = 9,
+    CT_SPEAKER = 10,
+    /** aidl end */
+    CT_MAX = 11,
 };
 
 }  // namespace implementation
-}  // namespace V2_0
 }  // namespace thermal
 }  // namespace hardware
 }  // namespace android
-
-#endif  // THERMAL_MAP_TABLE_TYPE_H
+}  // namespace aidl
